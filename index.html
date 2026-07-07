@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>P1 Crank Length</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #1a1d21;
+    --muted: #6b7280;
+    --accent: #2563eb;
+    --accent-text: #ffffff;
+    --ok: #16a34a;
+    --err: #dc2626;
+    --border: #e2e4e8;
+    --active: #eff6ff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #101216;
+      --card: #1a1e24;
+      --text: #e8eaed;
+      --muted: #9aa2ad;
+      --accent: #3b82f6;
+      --accent-text: #ffffff;
+      --ok: #4ade80;
+      --err: #f87171;
+      --border: #2a2f37;
+      --active: #1e2a3f;
+    }
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 16px 16px 48px;
+  }
+  h1 { font-size: 1.3rem; margin: 8px 0 16px; text-align: center; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  button {
+    font: inherit;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .btn-primary {
+    display: block;
+    width: 100%;
+    padding: 16px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    background: var(--accent);
+    color: var(--accent-text);
+  }
+  .btn-primary:disabled { opacity: 0.5; cursor: default; }
+  #status { text-align: center; color: var(--muted); margin-top: 10px; min-height: 1.2em; font-size: 0.95rem; }
+  #status.ok { color: var(--ok); }
+  #status.err { color: var(--err); }
+  .current-label { text-align: center; color: var(--muted); font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.06em; }
+  #currentLen { text-align: center; font-size: 2.6rem; font-weight: 700; margin: 4px 0; font-variant-numeric: tabular-nums; }
+  #currentLen small { font-size: 1.1rem; font-weight: 500; color: var(--muted); }
+  h2 { font-size: 0.85rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+  .preset {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .preset-btn {
+    flex: 1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    font-size: 1.05rem;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text);
+  }
+  .preset-btn .mm { font-weight: 700; font-variant-numeric: tabular-nums; }
+  .preset-btn.active { background: var(--active); border-color: var(--accent); }
+  .icon-btn {
+    padding: 12px;
+    font-size: 1rem;
+    background: transparent;
+    color: var(--muted);
+    border: 1px solid var(--border);
+  }
+  .row { display: flex; gap: 8px; }
+  input {
+    font: inherit;
+    width: 100%;
+    padding: 12px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: var(--bg);
+    color: var(--text);
+  }
+  .btn-secondary {
+    padding: 12px 18px;
+    font-weight: 600;
+    background: var(--bg);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    white-space: nowrap;
+  }
+  .hint { color: var(--muted); font-size: 0.85rem; margin-top: 10px; line-height: 1.4; }
+  #noBle {
+    display: none;
+    background: var(--err);
+    color: #fff;
+    border-radius: 14px;
+    padding: 16px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+  #noBle a { color: #fff; }
+</style>
+</head>
+<body>
+  <h1>🚴 P1 Crank Length</h1>
+
+  <div id="noBle">
+    This browser doesn't support Web Bluetooth.
+    On iPhone, open this page in the free <strong>Bluefy</strong> app from the App Store.
+    On desktop, use Chrome or Edge.
+  </div>
+
+  <div class="card">
+    <button class="btn-primary" id="connectBtn">Connect to Pedals</button>
+    <div id="status">Wake the pedals first — give the cranks a spin.</div>
+  </div>
+
+  <div class="card">
+    <div class="current-label">Pedals currently set to</div>
+    <div id="currentLen">— <small>mm</small></div>
+  </div>
+
+  <div class="card">
+    <h2>Bike Presets</h2>
+    <div id="presets"></div>
+    <div class="row">
+      <input id="newName" placeholder="Bike name" maxlength="20">
+      <input id="newLen" type="number" inputmode="decimal" step="0.5" min="100" max="250" placeholder="mm" style="max-width:90px">
+      <button class="btn-secondary" id="addBtn">Add</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Custom Length</h2>
+    <div class="row">
+      <input id="customLen" type="number" inputmode="decimal" step="0.5" min="100" max="250" placeholder="e.g. 172.5">
+      <button class="btn-secondary" id="customBtn">Set</button>
+    </div>
+    <div class="hint">Crank length is stored in the pedals in 0.5&nbsp;mm steps. After setting, the app reads the value back to confirm the pedals accepted it.</div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // --- BLE constants (Bluetooth SIG Cycling Power Service) ---
+  const CPS_SERVICE = 'cycling_power';                       // 0x1818
+  const CONTROL_POINT = 'cycling_power_control_point';       // 0x2A66
+  const OP_SET_CRANK_LENGTH = 0x04;
+  const OP_REQUEST_CRANK_LENGTH = 0x05;
+  const OP_RESPONSE_CODE = 0x20;
+  const STATUS_TEXT = { 1: 'Success', 2: 'Not supported', 3: 'Invalid value', 4: 'Operation failed' };
+  const OP_TIMEOUT_MS = 10000;
+
+  const $ = id => document.getElementById(id);
+  let device = null;
+  let controlPoint = null;
+  let pendingOp = null; // { opcode, resolve, reject, timer }
+
+  // --- UI helpers ---
+  function setStatus(msg, cls) {
+    const el = $('status');
+    el.textContent = msg;
+    el.className = cls || '';
+  }
+  function showCurrent(mm) {
+    $('currentLen').innerHTML = (mm == null ? '—' : mm) + ' <small>mm</small>';
+    renderPresets(mm);
+  }
+  const connected = () => device && device.gatt.connected && controlPoint;
+
+  // --- Control point op queue (one in-flight op; responses arrive as indications) ---
+  function onIndication(event) {
+    const dv = event.target.value;
+    if (dv.getUint8(0) !== OP_RESPONSE_CODE || !pendingOp) return;
+    if (dv.getUint8(1) !== pendingOp.opcode) return;
+    const op = pendingOp;
+    pendingOp = null;
+    clearTimeout(op.timer);
+    const status = dv.getUint8(2);
+    if (status !== 1) {
+      op.reject(new Error(STATUS_TEXT[status] || ('Error ' + status)));
+    } else {
+      op.resolve(dv);
+    }
+  }
+
+  function runOp(bytes) {
+    if (!connected()) return Promise.reject(new Error('Not connected'));
+    if (pendingOp) return Promise.reject(new Error('Busy — try again'));
+    return new Promise((resolve, reject) => {
+      pendingOp = {
+        opcode: bytes[0],
+        resolve, reject,
+        timer: setTimeout(() => {
+          pendingOp = null;
+          reject(new Error('No response from pedals (are they awake?)'));
+        }, OP_TIMEOUT_MS)
+      };
+      controlPoint.writeValueWithResponse(new Uint8Array(bytes)).catch(err => {
+        if (pendingOp) { clearTimeout(pendingOp.timer); pendingOp = null; }
+        reject(err);
+      });
+    });
+  }
+
+  async function readCrankLength() {
+    const dv = await runOp([OP_REQUEST_CRANK_LENGTH]);
+    return dv.getUint16(3, /*littleEndian=*/true) / 2;
+  }
+
+  async function setCrankLength(mm) {
+    const raw = Math.round(mm * 2);
+    await runOp([OP_SET_CRANK_LENGTH, raw & 0xFF, (raw >> 8) & 0xFF]);
+  }
+
+  // --- Connection ---
+  async function connect() {
+    try {
+      setStatus('Choose your pedals in the Bluetooth list…');
+      device = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [CPS_SERVICE] }]
+      });
+      device.addEventListener('gattserverdisconnected', onDisconnect);
+      setStatus('Connecting…');
+      const server = await device.gatt.connect();
+      const service = await server.getPrimaryService(CPS_SERVICE);
+      controlPoint = await service.getCharacteristic(CONTROL_POINT);
+      controlPoint.addEventListener('characteristicvaluechanged', onIndication);
+      await controlPoint.startNotifications();
+      $('connectBtn').textContent = 'Connected: ' + (device.name || 'pedals');
+      $('connectBtn').disabled = true;
+      setStatus('Reading current crank length…');
+      showCurrent(await readCrankLength());
+      setStatus('Connected', 'ok');
+    } catch (err) {
+      if (err.name === 'NotFoundError') { setStatus('No device selected.'); return; }
+      setStatus(err.message, 'err');
+      if (device && device.gatt.connected) device.gatt.disconnect();
+    }
+  }
+
+  function onDisconnect() {
+    controlPoint = null;
+    if (pendingOp) {
+      clearTimeout(pendingOp.timer);
+      pendingOp.reject(new Error('Disconnected'));
+      pendingOp = null;
+    }
+    $('connectBtn').textContent = 'Connect to Pedals';
+    $('connectBtn').disabled = false;
+    showCurrent(null);
+    setStatus('Disconnected. Wake the pedals and reconnect.');
+  }
+
+  // --- Apply a length, then read back to confirm ---
+  async function applyLength(mm) {
+    if (!connected()) { setStatus('Connect to the pedals first.', 'err'); return; }
+    if (!(mm >= 100 && mm <= 250)) { setStatus('Enter a length between 100 and 250 mm.', 'err'); return; }
+    try {
+      setStatus('Setting ' + mm + ' mm…');
+      await setCrankLength(mm);
+      const confirmed = await readCrankLength();
+      showCurrent(confirmed);
+      if (confirmed === Math.round(mm * 2) / 2) {
+        setStatus('Pedals set to ' + confirmed + ' mm ✓', 'ok');
+      } else {
+        setStatus('Pedals report ' + confirmed + ' mm (expected ' + mm + ')', 'err');
+      }
+    } catch (err) {
+      setStatus(err.message, 'err');
+    }
+  }
+
+  // --- Presets (localStorage) ---
+  const STORE_KEY = 'p1-presets';
+  function loadPresets() {
+    try {
+      const p = JSON.parse(localStorage.getItem(STORE_KEY));
+      if (Array.isArray(p)) return p;
+    } catch (e) { /* fall through to defaults */ }
+    return [{ name: 'Road', mm: 172.5 }, { name: 'TT', mm: 165 }];
+  }
+  let presets = loadPresets();
+  const savePresets = () => localStorage.setItem(STORE_KEY, JSON.stringify(presets));
+
+  function renderPresets(currentMm) {
+    const box = $('presets');
+    box.innerHTML = '';
+    presets.forEach((p, i) => {
+      const row = document.createElement('div');
+      row.className = 'preset';
+
+      const btn = document.createElement('button');
+      btn.className = 'preset-btn' + (p.mm === currentMm ? ' active' : '');
+      btn.innerHTML = '<span></span><span class="mm"></span>';
+      btn.children[0].textContent = p.name;
+      btn.children[1].textContent = p.mm + ' mm';
+      btn.addEventListener('click', () => applyLength(p.mm));
+
+      const del = document.createElement('button');
+      del.className = 'icon-btn';
+      del.textContent = '✕';
+      del.setAttribute('aria-label', 'Delete ' + p.name);
+      del.addEventListener('click', () => {
+        presets.splice(i, 1);
+        savePresets();
+        renderPresets(currentMm);
+      });
+
+      row.append(btn, del);
+      box.append(row);
+    });
+  }
+
+  $('addBtn').addEventListener('click', () => {
+    const name = $('newName').value.trim();
+    const mm = parseFloat($('newLen').value);
+    if (!name || !(mm >= 100 && mm <= 250)) {
+      setStatus('Enter a name and a length between 100 and 250 mm.', 'err');
+      return;
+    }
+    presets.push({ name, mm: Math.round(mm * 2) / 2 });
+    savePresets();
+    $('newName').value = '';
+    $('newLen').value = '';
+    renderPresets(null);
+    setStatus('Preset added.', 'ok');
+  });
+
+  $('customBtn').addEventListener('click', () => {
+    const mm = parseFloat($('customLen').value);
+    applyLength(mm);
+  });
+
+  $('connectBtn').addEventListener('click', connect);
+
+  // --- Boot ---
+  if (!navigator.bluetooth) {
+    $('noBle').style.display = 'block';
+    $('connectBtn').disabled = true;
+  }
+  renderPresets(null);
+})();
+</script>
+</body>
+</html>
